@@ -146,6 +146,7 @@ export function FilesDialog({
         <div className="mt-4">
           <Segmented<Tab>
             label="Transfer direction"
+            prominent
             value={tab}
             options={[
               { value: 'send', label: 'Send to phone' },
