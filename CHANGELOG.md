@@ -8,7 +8,7 @@ Keeps the wireless debugging confirmation and the Phones list in sync.
 
 ### Fixed
 
-- Wait for ADB to report the phone ready and refresh the Phones list before confirming a Wi-Fi connection. Report a failed disconnect as an error. ([PR #2](https://github.com/joelm3103/PhoneMirror-scrcpy-gui-/pull/2))
+- Wait for ADB to report the phone ready and refresh the Phones list before confirming a Wi-Fi connection. Report a failed disconnect as an error. ([PR #3](https://github.com/Timoteee/PhoneMirror-scrcpy-gui-/pull/3))
 
 ## 2026-11-30
 
