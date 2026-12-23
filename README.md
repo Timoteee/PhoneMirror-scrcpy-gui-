@@ -153,6 +153,8 @@ scrcpy opens its own window. That window is the phone. Close it, or click **Stop
 
 The phone and the PC need to be on the same network. Open **Connect over Wi-Fi**.
 
+Phone Mirror confirms that the phone is ready over Wi-Fi before showing **Connected** and closing the dialog.
+
 ### Pair (Android 11 or newer)
 
 1. On the phone, open **Developer options → Wireless debugging → Pair device with pairing code**.
