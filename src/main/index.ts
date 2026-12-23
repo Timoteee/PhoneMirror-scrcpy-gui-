@@ -56,7 +56,7 @@ let config: PersistedConfig = {
 }
 let lastSnapshot: DeviceSnapshot = { devices: [], error: null }
 let pollTimer: NodeJS.Timeout | null = null
-let polling = false
+let devicePoll: Promise<void> | null = null
 
 function tools() {
   return resolveTools(config.customScrcpyPath)
@@ -104,10 +104,14 @@ async function readVersion(scrcpy: string, adb: string): Promise<string | null> 
   return match?.[1] ?? null
 }
 
-async function publishDevices() {
-  if (polling) return
-  polling = true
-  try {
+async function publishDevices(fresh = false) {
+  if (devicePoll) {
+    if (!fresh) return devicePoll
+    // An in-flight scan may have started before the device connection changed.
+    await devicePoll
+    return publishDevices()
+  }
+  devicePoll = (async () => {
     const resolved = tools()
     if ('error' in resolved) {
       lastSnapshot = { devices: [], error: resolved.error }
@@ -115,9 +119,10 @@ async function publishDevices() {
       lastSnapshot = await listDevices(resolved.adb)
     }
     send('devices:updated', lastSnapshot)
-  } finally {
-    polling = false
-  }
+  })().finally(() => {
+    devicePoll = null
+  })
+  return devicePoll
 }
 
 function requireTools(): { scrcpy: string; adb: string } | { error: string } {
@@ -208,7 +213,7 @@ function registerIpc() {
   })
 
   ipcMain.handle('devices:refresh', async () => {
-    await publishDevices()
+    await publishDevices(true)
     return lastSnapshot
   })
 
@@ -272,7 +277,7 @@ function registerIpc() {
       return { ok: false, error: 'Enter an IP address and port.' }
     }
     const result = await connectWifi(resolved.adb, record.host, record.port)
-    await publishDevices()
+    await publishDevices(true)
     return result
   })
 
@@ -290,7 +295,7 @@ function registerIpc() {
       return { ok: false, error: 'Enter the pairing details from the phone.' }
     }
     const result = await pairWifi(resolved.adb, record.host, record.pairPort, record.code, record.connectPort)
-    await publishDevices()
+    await publishDevices(true)
     return result
   })
 
@@ -303,7 +308,7 @@ function registerIpc() {
       return { ok: false, error: 'Select a USB phone first.' }
     }
     const result = await switchUsbToWifi(resolved.adb, record.serial, record.port, lastSnapshot.devices)
-    await publishDevices()
+    await publishDevices(true)
     return result
   })
 
@@ -312,7 +317,7 @@ function registerIpc() {
     if ('error' in resolved) return { ok: false, error: resolved.error }
     if (typeof serial !== 'string') return { ok: false, error: 'That phone is not available.' }
     const result = await disconnectWifi(resolved.adb, serial, lastSnapshot.devices)
-    await publishDevices()
+    await publishDevices(true)
     return result
   })
 

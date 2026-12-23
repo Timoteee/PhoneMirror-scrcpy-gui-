@@ -108,12 +108,15 @@ export async function connectWifi(adb: string, host: string, portRaw: string): P
   const target = endpointArg(parsed.host, parsed.port)
   const result = await runProcess(adb, ['connect', target], { timeoutMs: 12_000, env: toolEnv(adb) })
   const blob = stripAnsi(`${result.stdout}\n${result.stderr}\n${result.error ?? ''}`)
-  const friendly = explainFailure(blob)
-  const lowered = blob.toLowerCase()
-  if (!result.error && (lowered.includes('connected to') || lowered.includes('already connected'))) {
-    return { ok: true, message: `Connected to ${target}.` }
+  if (result.error || result.code !== 0 || !/^(?:already )?connected to \S+\s*$/im.test(blob)) {
+    return { ok: false, error: explainOrFallback(blob, 'Could not connect. Check the IP address and port, and that wireless debugging is turned on.') }
   }
-  return { ok: false, error: friendly ?? 'Could not connect. Check the IP address and port, and that wireless debugging is turned on.' }
+
+  const ready = await runProcess(adb, ['-s', target, 'wait-for-device'], { timeoutMs: 5_000, env: toolEnv(adb) })
+  if (ready.error || ready.code !== 0) {
+    return { ok: false, error: 'The phone did not become ready. Unlock it and check that wireless debugging is still on, then try again.' }
+  }
+  return { ok: true, message: `Connected to ${target}.` }
 }
 
 export async function pairWifi(
@@ -197,7 +200,9 @@ export async function disconnectWifi(adb: string, serial: string, devices: Devic
   }
   const result = await runProcess(adb, ['disconnect', serial], { timeoutMs: 8_000, env: toolEnv(adb) })
   const blob = stripAnsi(`${result.stdout}\n${result.stderr}`)
-  if (result.error) return { ok: false, error: explainOrFallback(blob, 'Could not disconnect that phone.') }
+  if (result.error || result.code !== 0 || !/^disconnected \S+\s*$/im.test(blob)) {
+    return { ok: false, error: explainOrFallback(blob, 'Could not disconnect that phone.') }
+  }
   return { ok: true, message: `Disconnected ${serial}.` }
 }
 
